@@ -121,6 +121,33 @@ export async function getOrLinkAuth0User(input: InsertUser & { emailVerified: bo
   return (await db.select().from(users).where(eq(users.id, target.id)).limit(1))[0];
 }
 
+export async function deleteAccountData(userId: number) {
+  const db = await requireDb();
+  await db.transaction(async tx => {
+    const ownedPosts = await tx.select({ id: posts.id }).from(posts).where(eq(posts.authorId, userId));
+    const ownedPostIds = ownedPosts.map(post => post.id);
+
+    await tx.delete(userIdentities).where(eq(userIdentities.userId, userId));
+    await tx.delete(likes).where(
+      ownedPostIds.length
+        ? sql`${likes.userId} = ${userId} OR ${likes.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
+        : eq(likes.userId, userId),
+    );
+    await tx.delete(comments).where(
+      ownedPostIds.length
+        ? sql`${comments.authorId} = ${userId} OR ${comments.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
+        : eq(comments.authorId, userId),
+    );
+    await tx.delete(follows).where(sql`${follows.followerId} = ${userId} OR ${follows.followingId} = ${userId}`);
+    if (ownedPostIds.length) {
+      await tx.delete(postHashtags).where(sql`${postHashtags.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`);
+    }
+    await tx.delete(posts).where(eq(posts.authorId, userId));
+    await tx.delete(profiles).where(eq(profiles.userId, userId));
+    await tx.delete(users).where(eq(users.id, userId));
+  });
+}
+
 export function normalizeHandle(value: string) {
   return value
     .trim()

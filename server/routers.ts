@@ -9,9 +9,11 @@ import {
   getPostCards,
   getPostComments,
   getTrendingTags,
+  deleteAccountData,
   normalizeHandle,
   requireDb,
 } from "./db";
+import { isDeleteAccountConfirmation } from "./accountDeletion";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -79,6 +81,16 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...getSessionCookieOptions(ctx.req), maxAge: -1 });
       return { success: true } as const;
     }),
+    deleteAccount: protectedProcedure
+      .input(z.object({ confirmation: z.unknown() }))
+      .mutation(async ({ ctx, input }) => {
+        if (!isDeleteAccountConfirmation(input.confirmation)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: 'Type "DELETE" to permanently delete your account.' });
+        }
+        await deleteAccountData(ctx.user.id);
+        ctx.res.clearCookie(COOKIE_NAME, { ...getSessionCookieOptions(ctx.req), maxAge: -1 });
+        return { success: true } as const;
+      }),
   }),
   media: router({
     uploadImage: protectedProcedure

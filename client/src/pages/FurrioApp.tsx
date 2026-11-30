@@ -313,6 +313,9 @@ function EditProfile({ profile, onClose }: { profile: CreatorProfile; onClose: (
   const [creator, setCreator] = useState(profile.isCreator);
   const [avatarData, setAvatarData] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(profile.avatarUrl || null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const { logout } = useAuth0();
   const utils = trpc.useUtils();
   const upload = trpc.media.uploadImage.useMutation({ onError: error => toast.error(error.message) });
   const save = trpc.social.updateProfile.useMutation({
@@ -325,6 +328,7 @@ function EditProfile({ profile, onClose }: { profile: CreatorProfile; onClose: (
     },
     onError: error => toast.error(error.message),
   });
+  const deleteAccount = trpc.auth.deleteAccount.useMutation({ onError: error => toast.error(error.message) });
   const onAvatar = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -350,6 +354,17 @@ function EditProfile({ profile, onClose }: { profile: CreatorProfile; onClose: (
       // The mutation shows a user-facing error toast.
     }
   };
+  const confirmDelete = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await deleteAccount.mutateAsync({ confirmation: deleteConfirmation });
+      utils.auth.me.setData(undefined, null);
+      toast.success("Your Furrio account has been deleted.");
+      await logout({ logoutParams: { returnTo: getAuth0RedirectOrigin() } });
+    } catch {
+      // The mutation shows a user-facing error toast.
+    }
+  };
   return <div className="modal-layer" role="dialog" aria-modal="true" aria-label="Edit account profile"><form className="profile-editor" onSubmit={submit}>
     <div className="drawer-heading"><div><span className="eyebrow">Account profile editor</span><h2>Customize your Furrio identity</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close profile editor"><X size={20} /></button></div>
     <div className="editor-avatar"><Avatar src={avatarPreview} label={displayName || "Furrio member"} size="xl" /><label className="secondary-button">Change photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={onAvatar} /></label></div>
@@ -358,7 +373,8 @@ function EditProfile({ profile, onClose }: { profile: CreatorProfile; onClose: (
     <label className="field-label">Bio<textarea value={bio} onChange={event => setBio(event.target.value)} maxLength={500} placeholder="A few words about your world…" /></label>
     <label className="creator-toggle"><input type="checkbox" checked={creator} onChange={event => setCreator(event.target.checked)} /><span><strong>Creator profile</strong><small>Present your work and build your audience on Furrio.</small></span></label>
     <div className="editor-footer"><button type="button" className="text-button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit" disabled={save.isPending || upload.isPending}>{save.isPending || upload.isPending ? "Saving…" : "Save profile"}<Check size={17} /></button></div>
-  </form></div>;
+    <div className="danger-zone"><div><strong>Delete account</strong><p>Permanently remove your profile, posts, likes, comments, follows, and linked sign-in identities.</p></div><button type="button" className="danger-button" onClick={() => setDeleteOpen(true)}>Delete account</button></div>
+  </form>{deleteOpen && <div className="modal-layer modal-layer--nested" role="alertdialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-description"><form className="confirm-card" onSubmit={confirmDelete}><span className="eyebrow">Permanent action</span><h2 id="delete-account-title">Delete your Furrio account?</h2><p id="delete-account-description">This cannot be undone. Your profile and all of your Furrio content will be permanently removed.</p><label className="field-label">Type DELETE to confirm<input autoFocus value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" spellCheck={false} /></label><div className="editor-footer"><button type="button" className="text-button" onClick={() => { setDeleteOpen(false); setDeleteConfirmation(""); }}>Keep account</button><button className="danger-button danger-button--solid" type="submit" disabled={deleteConfirmation !== "DELETE" || deleteAccount.isPending}>{deleteAccount.isPending ? "Deleting…" : "Delete permanently"}</button></div></form></div>}</div>;
 }
 
 function Sidebar({ active, onSelect, isAuthenticated, onLogin }: { active: Section; onSelect: (section: Section) => void; isAuthenticated: boolean; onLogin: () => void }) {
