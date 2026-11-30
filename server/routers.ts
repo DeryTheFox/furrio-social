@@ -195,6 +195,14 @@ export const appRouter = router({
         }
         return { postId };
       }),
+    deletePost: protectedProcedure.input(z.object({ postId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const target = await db.select({ id: posts.id, authorId: posts.authorId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+      if (!target[0]) throw new TRPCError({ code: "NOT_FOUND", message: "That post is no longer available." });
+      if (target[0].authorId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "You can only delete your own posts." });
+      await db.delete(posts).where(eq(posts.id, input.postId));
+      return { success: true } as const;
+    }),
     toggleLike: protectedProcedure.input(z.object({ postId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       const db = await requirePostTarget(input.postId);
       const existing = await db.select().from(likes).where(and(eq(likes.userId, ctx.user.id), eq(likes.postId, input.postId))).limit(1);
