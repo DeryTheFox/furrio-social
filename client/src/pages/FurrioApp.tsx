@@ -140,6 +140,8 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editCaption, setEditCaption] = useState(post.caption || "");
   const [comment, setComment] = useState("");
   const [liked, setLiked] = useState(post.likedByViewer);
   const [likeCount, setLikeCount] = useState(post.likeCount);
@@ -156,6 +158,19 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
       utils.social.profile.invalidate();
       utils.social.hashtag.invalidate();
       toast.success("Post deleted.");
+    },
+    onError: error => toast.error(error.message),
+  });
+  const updatePost = trpc.social.updatePost.useMutation({
+    onSuccess: () => {
+      setEditOpen(false);
+      setMenuOpen(false);
+      utils.social.home.invalidate();
+      utils.social.explore.invalidate();
+      utils.social.mine.invalidate();
+      utils.social.profile.invalidate();
+      utils.social.hashtag.invalidate();
+      toast.success("Post updated.");
     },
     onError: error => toast.error(error.message),
   });
@@ -219,7 +234,7 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
             <small>@{post.author.handle} <i>·</i> {formatTime(post.createdAt)}</small>
           </span>
         </button>
-        <div className="post-menu"><button className="icon-button" aria-label="More post options" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><MoreHorizontal size={19} /></button>{menuOpen && <div className="post-menu__popover" role="menu">{me.data?.id === post.author.userId ? <button className="post-menu__item post-menu__item--danger" role="menuitem" onClick={() => { setDeleteOpen(true); setMenuOpen(false); }}>Delete post</button> : <span className="post-menu__empty">No actions available</span>}</div>}</div>
+        <div className="post-menu"><button className="icon-button" aria-label="More post options" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><MoreHorizontal size={19} /></button>{menuOpen && <div className="post-menu__popover" role="menu">{me.data?.id === post.author.userId && <><button className="post-menu__item" role="menuitem" onClick={() => { setEditCaption(post.caption || ""); setEditOpen(true); setMenuOpen(false); }}>Edit post</button><button className="post-menu__item post-menu__item--danger" role="menuitem" onClick={() => { setDeleteOpen(true); setMenuOpen(false); }}>Delete post</button></> }<button className="post-menu__item" role="menuitem" onClick={async () => { setMenuOpen(false); const shareUrl = window.location.href; try { await navigator.clipboard.writeText(shareUrl); toast.success("Post link copied."); } catch { toast.message(shareUrl); } }}>Share post</button></div>}</div>
       </div>
       {post.mediaType === "image" && post.imageUrl && <div className="post-card__media"><img src={post.imageUrl} alt={post.caption || `Artwork by ${post.author.displayName}`} /></div>}
       {post.mediaType === "video" && post.imageUrl && <div className="post-card__media"><video src={post.imageUrl} controls playsInline preload="metadata" aria-label={post.caption || `Video by ${post.author.displayName}`} /></div>}
@@ -253,6 +268,7 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
           <button type="submit" className="send-button" aria-label="Submit comment" disabled={addComment.isPending}><ArrowUpRight size={19} /></button>
         </form>
       </section>
+      {editOpen && <div className="modal-layer modal-layer--nested" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}><form className="confirm-card" onSubmit={event => { event.preventDefault(); updatePost.mutate({ postId: post.id, caption: editCaption }); }}><span className="eyebrow">Post action</span><h2 id={`edit-post-title-${post.id}`}>Edit your post</h2><label className="field-label">Caption<textarea value={editCaption} onChange={event => setEditCaption(event.target.value)} maxLength={2000} autoFocus /></label><div className="editor-footer"><button type="button" className="text-button" onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="primary-button" disabled={updatePost.isPending}>{updatePost.isPending ? "Saving…" : "Save changes"}<Check size={17} /></button></div></form></div>}
       {deleteOpen && <div className="modal-layer modal-layer--nested" role="alertdialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}><div className="confirm-card"><span className="eyebrow">Post action</span><h2 id={`delete-post-title-${post.id}`}>Delete this post?</h2><p>This permanently removes the post and its comments, likes, and hashtag links.</p><div className="editor-footer"><button type="button" className="text-button" onClick={() => setDeleteOpen(false)}>Keep post</button><button type="button" className="danger-button danger-button--solid" onClick={() => deletePost.mutate({ postId: post.id })} disabled={deletePost.isPending}>{deletePost.isPending ? "Deleting…" : "Delete post"}</button></div></div></div>}
     </article>
   );

@@ -195,6 +195,24 @@ export const appRouter = router({
         }
         return { postId };
       }),
+    updatePost: protectedProcedure
+      .input(z.object({ postId: z.number().int().positive(), caption: z.string().trim().max(2_000) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const target = await db.select({ id: posts.id, authorId: posts.authorId, mediaType: posts.mediaType }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+        if (!target[0]) throw new TRPCError({ code: "NOT_FOUND", message: "That post is no longer available." });
+        if (target[0].authorId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "You can only edit your own posts." });
+        if (target[0].mediaType === "text" && !input.caption) throw new TRPCError({ code: "BAD_REQUEST", message: "Write something before saving a text post." });
+        await db.update(posts).set({ caption: input.caption || null }).where(eq(posts.id, input.postId));
+        await db.delete(postHashtags).where(eq(postHashtags.postId, input.postId));
+        for (const tagName of extractHashtags(input.caption)) {
+          await db.insert(hashtags).values({ name: tagName }).onDuplicateKeyUpdate({ set: { name: tagName } });
+          const tag = await db.select({ id: hashtags.id }).from(hashtags).where(eq(hashtags.name, tagName)).limit(1);
+          if (tag[0]) await db.insert(postHashtags).values({ postId: input.postId, hashtagId: tag[0].id }).onDuplicateKeyUpdate({ set: { postId: input.postId } });
+        }
+        const saved = await db.select().from(posts).where(eq(posts.id, input.postId)).limit(1);
+        return saved[0]!;
+      }),
     deletePost: protectedProcedure.input(z.object({ postId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const target = await db.select({ id: posts.id, authorId: posts.authorId }).from(posts).where(eq(posts.id, input.postId)).limit(1);

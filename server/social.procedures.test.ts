@@ -124,6 +124,18 @@ describe("Furrio social procedures", () => {
     expect(otherMemberDb.delete).not.toHaveBeenCalled();
   });
 
+  it("edits a member's own post but rejects another member's post", async () => {
+    const db = createFakeDb([[{ id: 23, authorId: 7, mediaType: "text" }], [{ id: 23, authorId: 7, caption: "Updated" }]]);
+    vi.mocked(requireDb).mockResolvedValue(db as never);
+    await expect(appRouter.createCaller(createContext()).social.updatePost({ postId: 23, caption: "Updated" })).resolves.toMatchObject({ caption: "Updated" });
+    expect(db.update).toHaveBeenCalledTimes(1);
+
+    const otherMemberDb = createFakeDb([[{ id: 23, authorId: 19 }]]);
+    vi.mocked(requireDb).mockResolvedValue(otherMemberDb as never);
+    await expect(appRouter.createCaller(createContext()).social.updatePost({ postId: 23, caption: "Nope" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(otherMemberDb.update).not.toHaveBeenCalled();
+  });
+
   it("does not permit a member to follow themself", async () => {
     await expect(appRouter.createCaller(createContext()).social.toggleFollow({ userId: 7 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
