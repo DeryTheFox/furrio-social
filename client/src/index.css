@@ -605,3 +605,35 @@ button:active { transform: scale(.97); }
 }
 .post-menu__item:hover { background: rgba(157, 63, 53, .09); }
 .post-menu__empty { display: block; padding: 9px 10px; color: #8a7770; font-size: 11px; }
+
+/* Mobile touch contract: visual glass layers are never hit targets. */
+button, a, [role="button"], input, textarea, select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 760px) {
+  .mobile-nav {
+    z-index: 50;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .mobile-nav::before,
+  .mobile-nav::after,
+  .mobile-nav__glider {
+    pointer-events: none;
+  }
+
+  .mobile-nav__item {
+    position: relative;
+    z-index: 1;
+    min-height: 52px;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+
+  .mobile-nav__item > * {
+    pointer-events: none;
+  }
+}
