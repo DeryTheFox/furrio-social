@@ -6,6 +6,10 @@ const stylesheet = readFileSync(
   path.resolve(import.meta.dirname, "../client/src/index.css"),
   "utf8",
 );
+const furrioApp = readFileSync(
+  path.resolve(import.meta.dirname, "../client/src/pages/FurrioApp.tsx"),
+  "utf8",
+);
 
 describe("mobile touch contract", () => {
   it("keeps decorative navigation layers out of the hit-testing tree", () => {
@@ -24,5 +28,11 @@ describe("mobile touch contract", () => {
     expect(stylesheet).toMatch(
       /\.mobile-nav \{[\s\S]*?z-index:\s*50;[\s\S]*?pointer-events:\s*auto;/,
     );
+  });
+
+  it("lets signed-out users open Profile and reach its sign-in CTA", () => {
+    expect(furrioApp).toContain('onClick={() => chooseSection("Profile")}');
+    expect(furrioApp).toContain('onClick={() => chooseSection(item.name)}');
+    expect(furrioApp).toContain('if (!isAuthenticated && !handle) return');
   });
 });
