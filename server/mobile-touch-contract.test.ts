@@ -35,4 +35,16 @@ describe("mobile touch contract", () => {
     expect(furrioApp).toContain('onClick={() => chooseSection(item.name)}');
     expect(furrioApp).toContain('if (!isAuthenticated && !handle) return');
   });
+
+  it("shows both auth choices to signed-out profile visitors", () => {
+    expect(furrioApp).toContain("auth-choice-group");
+    expect(furrioApp).toContain("Log in");
+    expect(furrioApp).toContain("Create profile");
+    expect(furrioApp).toContain("onJoin");
+    expect(furrioApp).toContain("onClick={onLogin}");
+    expect(furrioApp).toContain("onClick={onJoin}");
+    expect(furrioApp).toContain("onJoin={startJoin}");
+    expect(furrioApp).toContain('startAuth0("login")');
+    expect(furrioApp).toContain('startAuth0("signup")');
+  });
 });
