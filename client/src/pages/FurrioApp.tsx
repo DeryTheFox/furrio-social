@@ -14,12 +14,15 @@ import {
   LogOut,
   MessageCircle,
   MoreHorizontal,
+  Pencil,
   PawPrint,
   Plus,
   Search,
   Send,
   Settings2,
   Sparkles,
+  Share2,
+  Trash2,
   UserRound,
   UsersRound,
   Video,
@@ -223,6 +226,17 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
     if (!isAuthenticated) return onLogin();
     if (comment.trim()) addComment.mutate({ postId: post.id, body: comment.trim() });
   };
+  const isOwner = me.data?.id === post.author.userId;
+  const sharePost = async () => {
+    setMenuOpen(false);
+    const shareUrl = window.location.href;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Post link copied.");
+    } catch {
+      toast.message(shareUrl);
+    }
+  };
 
   return (
     <article className="post-card">
@@ -234,7 +248,7 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
             <small>@{post.author.handle} <i>·</i> {formatTime(post.createdAt)}</small>
           </span>
         </button>
-        <div className="post-menu"><button className="icon-button" aria-label="More post options" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><MoreHorizontal size={19} /></button>{menuOpen && <div className="post-menu__popover" role="menu">{me.data?.id === post.author.userId && <><button className="post-menu__item" role="menuitem" onClick={() => { setEditCaption(post.caption || ""); setEditOpen(true); setMenuOpen(false); }}>Edit post</button><button className="post-menu__item post-menu__item--danger" role="menuitem" onClick={() => { setDeleteOpen(true); setMenuOpen(false); }}>Delete post</button></> }<button className="post-menu__item" role="menuitem" onClick={async () => { setMenuOpen(false); const shareUrl = window.location.href; try { await navigator.clipboard.writeText(shareUrl); toast.success("Post link copied."); } catch { toast.message(shareUrl); } }}>Share post</button></div>}</div>
+        <div className="post-menu"><button className="icon-button" type="button" aria-label="More post options" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(open => !open)}><MoreHorizontal size={19} /></button>{menuOpen && <div className="post-menu__popover" role="menu" aria-label="Post actions">{isOwner && <><button className="post-menu__item" type="button" role="menuitem" onClick={() => { setEditCaption(post.caption || ""); setEditOpen(true); setMenuOpen(false); }}><Pencil size={15} />Edit post</button><button className="post-menu__item post-menu__item--danger" type="button" role="menuitem" onClick={() => { setDeleteOpen(true); setMenuOpen(false); }}><Trash2 size={15} />Delete post</button></>}<button className="post-menu__item" type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={15} />Share post</button></div>}</div>
       </div>
       {post.mediaType === "image" && post.imageUrl && <div className="post-card__media"><img src={post.imageUrl} alt={post.caption || `Artwork by ${post.author.displayName}`} /></div>}
       {post.mediaType === "video" && post.imageUrl && <div className="post-card__media"><video src={post.imageUrl} controls playsInline preload="metadata" aria-label={post.caption || `Video by ${post.author.displayName}`} /></div>}
@@ -245,7 +259,6 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
           <span>{formatCount(likeCount)}</span>
         </button>
         <button className={commentsOpen ? "reaction-button reaction-button--active" : "reaction-button"} onClick={() => setCommentsOpen(open => !open)} aria-label={commentsOpen ? "Hide comments" : "Show comments"} aria-expanded={commentsOpen} aria-controls={`comments-${post.id}`}><MessageCircle size={20} /><span>{formatCount(post.commentCount)}</span></button>
-        <button className="reaction-button reaction-button--share" onClick={() => toast.message("Sharing controls are being prepared for Furrio.")} aria-label="Share post"><Send size={19} /></button>
         <button className="reaction-button reaction-button--share" onClick={() => toast.message("Saved collections are coming soon.")} aria-label="Save post"><Bookmark size={19} /></button>
       </div>
       {(post.mediaType !== "text" && (post.caption || post.tags.length > 0)) && <div className="post-card__copy">

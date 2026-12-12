@@ -592,10 +592,13 @@ button:active { transform: scale(.97); }
 }
 .post-menu__item {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 9px 10px;
   border: 0;
   border-radius: 8px;
-  color: #9d3f35;
+  color: #544a42;
   background: transparent;
   font: inherit;
   font-size: 12px;
@@ -603,7 +606,8 @@ button:active { transform: scale(.97); }
   text-align: left;
   cursor: pointer;
 }
-.post-menu__item:hover { background: rgba(157, 63, 53, .09); }
+.post-menu__item:hover { color: #9d3f35; background: rgba(157, 63, 53, .09); }
+.post-menu__item--danger { color: #9d3f35; }
 .post-menu__empty { display: block; padding: 9px 10px; color: #8a7770; font-size: 11px; }
 
 /* Mobile touch contract: visual glass layers are never hit targets. */
