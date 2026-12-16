@@ -12,6 +12,24 @@ export type TrpcContext = {
 
 let auth0Jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
+export function getAuth0IdentityClaims(
+  accessClaims: Record<string, unknown>,
+  identityClaims?: Record<string, unknown>,
+) {
+  const accessSubject = typeof accessClaims.sub === "string" ? accessClaims.sub : null;
+  const idTokenSubject = typeof identityClaims?.sub === "string" ? identityClaims.sub : null;
+  if (accessSubject && idTokenSubject && accessSubject !== idTokenSubject) return null;
+  const claims = identityClaims ?? accessClaims;
+  const subject = idTokenSubject ?? accessSubject;
+  if (!subject) return null;
+  return {
+    subject,
+    name: typeof claims.name === "string" ? claims.name : null,
+    email: typeof claims.email === "string" ? claims.email : null,
+    emailVerified: claims.email_verified === true || claims.email_verified === "true",
+  };
+}
+
 async function authenticateAuth0Request(req: CreateExpressContextOptions["req"]): Promise<User | null> {
   const authorization = req.headers.authorization;
   const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
@@ -25,28 +43,29 @@ async function authenticateAuth0Request(req: CreateExpressContextOptions["req"])
     const accessResult = await jwtVerify(token, auth0Jwks, { issuer, audience: clientId });
     const rawIdentity = req.headers["x-furrio-identity"];
     const identityToken = typeof rawIdentity === "string" ? rawIdentity : null;
-    let identityClaims = accessResult.payload;
+    let idTokenClaims: Record<string, unknown> | undefined;
     if (identityToken) {
       const identityResult = await jwtVerify(identityToken, auth0Jwks, { issuer, audience: clientId });
       if (identityResult.payload.sub !== accessResult.payload.sub) return null;
-      identityClaims = identityResult.payload;
+      idTokenClaims = identityResult.payload as Record<string, unknown>;
     }
-    const subject = typeof accessResult.payload.sub === "string" ? accessResult.payload.sub : "";
-    if (!subject) return null;
-
-    const emailVerified = identityClaims.email_verified === true || identityClaims.email_verified === "true";
+    const identity = getAuth0IdentityClaims(
+      accessResult.payload as Record<string, unknown>,
+      idTokenClaims,
+    );
+    if (!identity) return null;
     // Auth0 database credentials identify with `auth0|...`. Those new accounts
     // must verify their email before accessing protected community actions;
     // subsequent verified sessions do not trigger a new verification flow.
-    if (subject.startsWith("auth0|") && !emailVerified) return null;
+    if (identity.subject.startsWith("auth0|") && !identity.emailVerified) return null;
 
     return (await getOrLinkAuth0User({
-      openId: subject,
-      name: typeof identityClaims.name === "string" ? identityClaims.name : null,
-      email: typeof identityClaims.email === "string" ? identityClaims.email : null,
-      loginMethod: subject.split("|")[0] || "auth0",
+      openId: identity.subject,
+      name: identity.name,
+      email: identity.email,
+      loginMethod: identity.subject.split("|")[0] || "auth0",
       lastSignedIn: new Date(),
-      emailVerified,
+      emailVerified: identity.emailVerified,
     })) ?? null;
   } catch {
     return null;
