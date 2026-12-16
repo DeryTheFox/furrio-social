@@ -35,4 +35,24 @@ describe("mobile touch contract", () => {
     expect(furrioApp).toContain('onClick={() => chooseSection(item.name)}');
     expect(furrioApp).toContain('if (!isAuthenticated && !handle) return');
   });
+
+  it("shows both auth choices to signed-out profile visitors", () => {
+    expect(furrioApp).toContain("auth-choice-group");
+    expect(furrioApp).toContain("Log in");
+    expect(furrioApp).toContain("Create profile");
+    expect(furrioApp).toContain("onJoin");
+    expect(furrioApp).toContain("onClick={onLogin}");
+    expect(furrioApp).toContain("onClick={onJoin}");
+    expect(furrioApp).toContain("onJoin={startJoin}");
+    expect(furrioApp).toContain('startAuth0("login")');
+    expect(furrioApp).toContain('startAuth0("signup")');
+  });
+
+  it("gives auth choices a soft glass entrance without forcing motion", () => {
+    expect(stylesheet).toMatch(/\.auth-empty \{[\s\S]*?backdrop-filter:\s*blur\(/);
+    expect(stylesheet).toContain("@keyframes furrio-auth-choice-in");
+    expect(stylesheet).toMatch(/\.auth-choice-group \{[\s\S]*?animation:\s*furrio-auth-choice-in/);
+    expect(stylesheet).toMatch(/\.account-dock \{[\s\S]*?animation:\s*furrio-account-dock-in/);
+    expect(stylesheet).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.auth-choice-group \{[\s\S]*?animation:\s*none/);
+  });
 });
