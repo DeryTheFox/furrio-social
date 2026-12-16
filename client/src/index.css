@@ -717,12 +717,23 @@ button, a, [role="button"], input, textarea, select {
   animation: furrio-modal-card-in .28s cubic-bezier(.23, 1, .32, 1) both;
 }
 .post-menu__popover {
+  z-index: 80;
   border-color: rgba(255, 255, 255, .64);
   background: rgba(255, 250, 247, .78);
   -webkit-backdrop-filter: blur(18px) saturate(125%);
   backdrop-filter: blur(18px) saturate(125%);
   transform-origin: top right;
   animation: furrio-popover-in .2s cubic-bezier(.23, 1, .32, 1) both;
+}
+.post-card {
+  overflow: visible;
+}
+.post-card__media {
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+}
+.comments-modal-layer {
+  z-index: 65;
 }
 @media (prefers-reduced-motion: reduce) {
   .modal-layer, .profile-editor, .confirm-card, .compose-modal, .comment-drawer, .post-menu__popover {

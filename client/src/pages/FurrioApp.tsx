@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { FURRIO_ORIGIN, getAuth0RedirectOrigin, isPreviewOrigin } from "@/const";
 
@@ -239,6 +240,7 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
   };
 
   return (
+    <>
     <article className="post-card">
       <div className="post-card__header">
         <button className="identity-button" onClick={() => onProfile(post.author.handle)}>
@@ -266,24 +268,25 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
         {post.tags.length > 0 && <div className="tag-row">{post.tags.map(tag => <button key={tag} onClick={() => onTag(tag)}>#{tag}</button>)}</div>}
       </div>}
 
-      <section id={`comments-${post.id}`} className={`post-comments ${commentsOpen ? "post-comments--open" : "post-comments--closed"}`} aria-label="Post comments" aria-hidden={!commentsOpen}>
-        <div className="post-comments__heading"><div><span className="eyebrow">Conversation</span><strong>Comments</strong></div><button className="text-button" type="button" onClick={() => setCommentsOpen(false)}>Hide</button></div>
-        <div className="post-comments__body">
-          {commentsQuery.isLoading && <LoadingTile rows={3} />}
-          {commentsQuery.data?.length === 0 && <EmptyState title="Start a kind conversation" body="Thoughtful comments make the community feel like home." />}
-          {commentsQuery.data?.map(({ comment: item, profile }) => <div className="comment" key={item.id}>
-            <Avatar src={profile.avatarUrl} label={profile.displayName} size="sm" />
-            <div><strong>{profile.displayName}</strong><span>@{profile.handle} · {formatTime(item.createdAt)}</span><p>{item.body}</p></div>
-          </div>)}
-        </div>
-        <form className="comment-form" onSubmit={submitComment}>
-          <input value={comment} onChange={event => setComment(event.target.value)} placeholder={isAuthenticated ? "Add something thoughtful…" : "Sign in to leave a comment"} disabled={addComment.isPending} maxLength={1000} />
-          <button type="submit" className="send-button" aria-label="Submit comment" disabled={addComment.isPending}><ArrowUpRight size={19} /></button>
-        </form>
-      </section>
-      {editOpen && <div className="modal-layer modal-layer--nested" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}><form className="confirm-card" onSubmit={event => { event.preventDefault(); updatePost.mutate({ postId: post.id, caption: editCaption }); }}><span className="eyebrow">Post action</span><h2 id={`edit-post-title-${post.id}`}>Edit your post</h2><label className="field-label">Caption<textarea value={editCaption} onChange={event => setEditCaption(event.target.value)} maxLength={2000} autoFocus /></label><div className="editor-footer"><button type="button" className="text-button" onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="primary-button" disabled={updatePost.isPending}>{updatePost.isPending ? "Saving…" : "Save changes"}<Check size={17} /></button></div></form></div>}
-      {deleteOpen && <div className="modal-layer modal-layer--nested" role="alertdialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}><div className="confirm-card"><span className="eyebrow">Post action</span><h2 id={`delete-post-title-${post.id}`}>Delete this post?</h2><p>This permanently removes the post and its comments, likes, and hashtag links.</p><div className="editor-footer"><button type="button" className="text-button" onClick={() => setDeleteOpen(false)}>Keep post</button><button type="button" className="danger-button danger-button--solid" onClick={() => deletePost.mutate({ postId: post.id })} disabled={deletePost.isPending}>{deletePost.isPending ? "Deleting…" : "Delete post"}</button></div></div></div>}
     </article>
+    {commentsOpen && createPortal(<div className="modal-layer comments-modal-layer" role="presentation" onClick={event => { if (event.target === event.currentTarget) setCommentsOpen(false); }}><section id={`comments-${post.id}`} className="comment-drawer" role="dialog" aria-modal="true" aria-label="Post comments">
+      <div className="post-comments__heading"><div><span className="eyebrow">Conversation</span><strong>Comments</strong></div><button className="text-button" type="button" onClick={() => setCommentsOpen(false)}>Hide</button></div>
+      <div className="post-comments__body">
+        {commentsQuery.isLoading && <LoadingTile rows={3} />}
+        {commentsQuery.data?.length === 0 && <EmptyState title="Start a kind conversation" body="Thoughtful comments make the community feel like home." />}
+        {commentsQuery.data?.map(({ comment: item, profile }) => <div className="comment" key={item.id}>
+          <Avatar src={profile.avatarUrl} label={profile.displayName} size="sm" />
+          <div><strong>{profile.displayName}</strong><span>@{profile.handle} · {formatTime(item.createdAt)}</span><p>{item.body}</p></div>
+        </div>)}
+      </div>
+      <form className="comment-form" onSubmit={submitComment}>
+        <input value={comment} onChange={event => setComment(event.target.value)} placeholder={isAuthenticated ? "Add something thoughtful…" : "Sign in to leave a comment"} disabled={addComment.isPending} maxLength={1000} />
+        <button type="submit" className="send-button" aria-label="Submit comment" disabled={addComment.isPending}><ArrowUpRight size={19} /></button>
+      </form>
+    </section></div>, document.body)}
+    {editOpen && createPortal(<div className="modal-layer modal-layer--nested" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}><form className="confirm-card" onSubmit={event => { event.preventDefault(); updatePost.mutate({ postId: post.id, caption: editCaption }); }}><span className="eyebrow">Post action</span><h2 id={`edit-post-title-${post.id}`}>Edit your post</h2><label className="field-label">Caption<textarea value={editCaption} onChange={event => setEditCaption(event.target.value)} maxLength={2000} autoFocus /></label><div className="editor-footer"><button type="button" className="text-button" onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="primary-button" disabled={updatePost.isPending}>{updatePost.isPending ? "Saving…" : "Save changes"}<Check size={17} /></button></div></form></div>, document.body)}
+    {deleteOpen && createPortal(<div className="modal-layer modal-layer--nested" role="alertdialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}><div className="confirm-card"><span className="eyebrow">Post action</span><h2 id={`delete-post-title-${post.id}`}>Delete this post?</h2><p>This permanently removes the post and its comments, likes, and hashtag links.</p><div className="editor-footer"><button type="button" className="text-button" onClick={() => setDeleteOpen(false)}>Keep post</button><button type="button" className="danger-button danger-button--solid" onClick={() => deletePost.mutate({ postId: post.id })} disabled={deletePost.isPending}>{deletePost.isPending ? "Deleting…" : "Delete post"}</button></div></div></div>, document.body)}
+    </>
   );
 }
 

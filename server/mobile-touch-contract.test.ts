@@ -66,4 +66,11 @@ describe("mobile touch contract", () => {
     expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?animation:\s*furrio-popover-in/);
     expect(stylesheet).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.modal-layer[\s\S]*?animation:\s*none/);
   });
+
+  it("keeps post comments and popup surfaces outside the post clipping context", () => {
+    expect(furrioApp).toContain("createPortal");
+    expect(furrioApp).toContain('comments-modal-layer');
+    expect(stylesheet).toMatch(/\.post-card \{[\s\S]*?overflow:\s*visible;/);
+    expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?z-index:\s*80;/);
+  });
 });
