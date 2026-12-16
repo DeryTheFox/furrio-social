@@ -5,9 +5,9 @@ Furrio uses an **Auth0 Single Page Web Application** for persistent browser sess
 | Setting | Current preview value | Production value |
 |---|---|---|
 | Application type | Single Page Web Application | Single Page Web Application |
-| Allowed Callback URLs | `https://3000-itqxi3se9fynvgle8pdrv-35966b9e.us1.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
-| Allowed Logout URLs | `https://3000-itqxi3se9fynvgle8pdrv-35966b9e.us1.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
-| Allowed Web Origins | `https://3000-itqxi3se9fynvgle8pdrv-35966b9e.us1.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
+| Allowed Callback URLs | `https://8328-i4tqko5a7jh8jg5cnk4g9-aef35b9c.us5.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
+| Allowed Logout URLs | `https://8328-i4tqko5a7jh8jg5cnk4g9-aef35b9c.us5.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
+| Allowed Web Origins | `https://8328-i4tqko5a7jh8jg5cnk4g9-aef35b9c.us5.manus.computer` and `https://furrisociety-qubyqb6h.manus.space` | Add the published Furrio origin, without a trailing slash. |
 | API Identifier | Not required | Do not request a custom API audience unless that API is created in the Auth0 tenant. |
 
 > **Important:** Do not configure or request `https://api.furrio.app` unless you have created an Auth0 API with that exact identifier. A missing identifier produces `Service not found`. Also do not use Auth0’s Management API identifier (`https://YOUR_TENANT.auth0.com/api/v2/`) as a browser audience.
