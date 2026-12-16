@@ -55,4 +55,15 @@ describe("mobile touch contract", () => {
     expect(stylesheet).toMatch(/\.account-dock \{[\s\S]*?animation:\s*furrio-account-dock-in/);
     expect(stylesheet).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.auth-choice-group \{[\s\S]*?animation:\s*none/);
   });
+
+  it("keeps action popovers and profile editing inside a full-screen glass motion layer", () => {
+    expect(stylesheet).toMatch(/\.modal-layer \{[\s\S]*?inset:\s*0[\s\S]*?backdrop-filter:\s*blur\(/);
+    expect(stylesheet).toMatch(/\.profile-editor[\s\S]*?backdrop-filter:\s*blur\(/);
+    expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?backdrop-filter:\s*blur\(/);
+    expect(stylesheet).toContain("@keyframes furrio-modal-in");
+    expect(stylesheet).toContain("@keyframes furrio-popover-in");
+    expect(stylesheet).toMatch(/\.modal-layer[\s\S]*?animation:\s*furrio-modal-in/);
+    expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?animation:\s*furrio-popover-in/);
+    expect(stylesheet).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.modal-layer[\s\S]*?animation:\s*none/);
+  });
 });
