@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
 import { createRoot } from "react-dom/client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import superjson from "superjson";
 import App from "./App";
 import { getAuth0RedirectOrigin } from "./const";
@@ -23,6 +23,7 @@ const queryClient = new QueryClient({
 function AuthenticatedApp() {
   const { error, getIdTokenClaims, isAuthenticated, isLoading, loginWithRedirect } = useAuth0();
   const [loadingTooLong, setLoadingTooLong] = useState(false);
+  const autoLoginInFlight = useRef(false);
 
   useEffect(() => {
     if (!isLoading) {
@@ -49,11 +50,14 @@ function AuthenticatedApp() {
   }, [error, isLoading]);
 
   useEffect(() => {
-    if (isLoading || isAuthenticated) return;
+    if (isLoading || isAuthenticated || autoLoginInFlight.current) return;
     const hint = new URLSearchParams(window.location.search).get("furrio_auth");
     if (hint !== "login" && hint !== "signup") return;
+    autoLoginInFlight.current = true;
     window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
-    void loginWithRedirect({ authorizationParams: { screen_hint: hint } });
+    void loginWithRedirect({ authorizationParams: { screen_hint: hint } }).catch(() => {
+      autoLoginInFlight.current = false;
+    });
   }, [isAuthenticated, isLoading, loginWithRedirect]);
 
   const trpcClient = useMemo(

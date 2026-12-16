@@ -72,6 +72,14 @@ export function normalizeAuthEmail(email: string | null | undefined) {
   return normalized || null;
 }
 
+export function chooseAuth0UserMatch<T>(matches: {
+  providerIdentity?: T;
+  legacyOpenId?: T;
+  verifiedEmail?: T;
+}) {
+  return matches.providerIdentity ?? matches.legacyOpenId ?? matches.verifiedEmail;
+}
+
 export async function getOrLinkAuth0User(input: InsertUser & { emailVerified: boolean }) {
   const db = await getDb();
   if (!db) return undefined;
@@ -82,29 +90,33 @@ export async function getOrLinkAuth0User(input: InsertUser & { emailVerified: bo
     .where(eq(userIdentities.providerSubject, input.openId))
     .limit(1);
 
-  let target: User | undefined;
+  let identityUser: User | undefined;
   if (identity[0]) {
     const existing = await db.select().from(users).where(eq(users.id, identity[0].userId)).limit(1);
-    target = existing[0];
+    identityUser = existing[0];
   }
-  if (!target) target = await getUserByOpenId(input.openId);
-  if (!target && email && input.emailVerified) {
+  const legacyOpenIdUser = await getUserByOpenId(input.openId);
+  let verifiedEmailUser: User | undefined;
+  if (email && input.emailVerified) {
     const sameEmail = await db
       .select()
       .from(users)
       .where(sql`lower(${users.email}) = ${email}`)
       .orderBy(users.id)
       .limit(1);
-    target = sameEmail[0];
+    verifiedEmailUser = sameEmail[0];
   }
+  let target = chooseAuth0UserMatch({ providerIdentity: identityUser, legacyOpenId: legacyOpenIdUser, verifiedEmail: verifiedEmailUser });
 
   if (!target) {
     await upsertUser({ openId: input.openId, name: input.name, email, loginMethod: input.loginMethod, lastSignedIn: input.lastSignedIn });
     target = await getUserByOpenId(input.openId);
   } else {
+    const update: Record<string, unknown> = { name: input.name ?? target.name, lastSignedIn: input.lastSignedIn ?? new Date() };
+    if (email && input.emailVerified) update.email = email;
     await db
       .update(users)
-      .set({ name: input.name ?? null, email: email ?? target.email, lastSignedIn: input.lastSignedIn ?? new Date() })
+      .set(update)
       .where(eq(users.id, target.id));
   }
   if (!target) return undefined;

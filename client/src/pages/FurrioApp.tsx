@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FURRIO_ORIGIN, getAuth0RedirectOrigin, isPreviewOrigin } from "@/const";
+import { getAuth0RedirectOrigin } from "@/const";
 
 type Section = "Home" | "Explore" | "Profile";
 
@@ -475,6 +475,7 @@ function ProfileView({ isAuthenticated, onLogin, handle, onBack, onTag, onProfil
 
 export default function FurrioApp() {
   const { user, isLoading: authLoading, isAuthenticated, logout, loginWithRedirect } = useAuth0();
+  const authRedirectInFlight = useRef(false);
   const [active, setActive] = useState<Section>("Home");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
@@ -487,11 +488,11 @@ export default function FurrioApp() {
   const viewProfile = (handle: string) => { setSelectedProfile(handle); setSelectedTag(null); setActive("Profile"); };
   if (authLoading) return <div className="app-loading"><PawPrint size={26} /><span>Entering Furrio</span></div>;
   const startAuth0 = (screenHint: "login" | "signup") => {
-    if (isPreviewOrigin()) {
-      window.location.assign(`${FURRIO_ORIGIN}/?furrio_auth=${screenHint}`);
-      return;
-    }
-    return loginWithRedirect({ authorizationParams: { screen_hint: screenHint } });
+    if (authRedirectInFlight.current || isAuthenticated) return;
+    authRedirectInFlight.current = true;
+    void loginWithRedirect({ authorizationParams: { screen_hint: screenHint } }).catch(() => {
+      authRedirectInFlight.current = false;
+    });
   };
   const startLogin = () => startAuth0("login");
   const startJoin = () => startAuth0("signup");
