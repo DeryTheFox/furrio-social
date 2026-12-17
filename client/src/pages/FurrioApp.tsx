@@ -463,14 +463,16 @@ function AuthChoiceGroup({ onLogin, onJoin, compact = false }: { onLogin: () => 
 
 function ProfileView({ isAuthenticated, onLogin, onJoin, handle, onBack, onTag, onProfile }: { isAuthenticated: boolean; onLogin: () => void; onJoin: () => void; handle: string | null; onBack: () => void; onTag: (tag: string) => void; onProfile: (handle: string) => void }) {
   const [editing, setEditing] = useState(false);
-  const mine = trpc.social.mine.useQuery(undefined, { enabled: isAuthenticated && !handle });
+  // Keep the signed-in profile loaded even while visiting a public handle so
+  // ownership is based on the account identity, not the current URL-like view.
+  const mine = trpc.social.mine.useQuery(undefined, { enabled: isAuthenticated });
   const publicProfile = trpc.social.profile.useQuery({ handle: handle || "furrio" }, { enabled: Boolean(handle) });
   if (!isAuthenticated && !handle) return <div className="auth-empty"><span className="empty-state__mark"><PawPrint size={22} /></span><span className="eyebrow">Your corner of Furrio</span><h1>Make a profile that feels like you.</h1><p>Share your fursona, your creations, and the people whose worlds you want to follow.</p><AuthChoiceGroup onLogin={onLogin} onJoin={onJoin} /></div>;
   const profileData = handle ? publicProfile.data : mine.data;
   const profile = profileData?.profile as CreatorProfile | undefined;
   const posts = (profileData?.posts || []) as FurrioPost[];
   const profileQuery = handle ? publicProfile : mine;
-  const owner = !handle || (isAuthenticated && profile?.handle === (mine.data?.profile as CreatorProfile | undefined)?.handle);
+  const owner = isAuthenticated && profile?.userId === (mine.data?.profile as CreatorProfile | undefined)?.userId;
   const followerCount = Number(profileData?.followerCount || 0);
   const followingCount = Number(profileData?.followingCount || 0);
   const publicCreator: CreatorCard | undefined = profile ? { ...profile, followerCount, followingCount, postCount: posts.length, followedByViewer: Boolean((profileData as { followedByViewer?: boolean } | undefined)?.followedByViewer) } as CreatorCard : undefined;
@@ -490,7 +492,7 @@ export default function FurrioApp() {
   const explore = trpc.social.explore.useQuery();
   const creators = ((active === "Home" ? home.data?.creators : explore.data?.creators) || []) as CreatorCard[];
   const tags = explore.data?.tags || [];
-  const chooseSection = (section: Section) => { setActive(section); if (section !== "Explore") setSelectedTag(null); if (section !== "Profile") setSelectedProfile(null); };
+  const chooseSection = (section: Section) => { setActive(section); if (section !== "Explore") setSelectedTag(null); setSelectedProfile(null); };
   const viewTag = (tag: string) => { setSelectedTag(tag); setSelectedProfile(null); setActive("Explore"); };
   const viewProfile = (handle: string) => { setSelectedProfile(handle); setSelectedTag(null); setActive("Profile"); };
   if (authLoading) return <div className="app-loading"><PawPrint size={26} /><span>Entering Furrio</span></div>;

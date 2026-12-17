@@ -73,4 +73,12 @@ describe("mobile touch contract", () => {
     expect(stylesheet).toMatch(/\.post-card \{[\s\S]*?overflow:\s*visible;/);
     expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?z-index:\s*80;/);
   });
+
+  it("only exposes profile editing for the signed-in profile while public handles stay viewable", () => {
+    expect(furrioApp).toContain("trpc.social.mine.useQuery(undefined, { enabled: isAuthenticated })");
+    expect(furrioApp).toContain("profile?.userId === (mine.data?.profile as CreatorProfile | undefined)?.userId");
+    expect(furrioApp).toContain("{owner ? <button className=\"secondary-button\"");
+    expect(furrioApp).toContain("publicCreator && <FollowButton creator={publicCreator}");
+    expect(furrioApp).toContain("setSelectedProfile(null)");
+  });
 });
