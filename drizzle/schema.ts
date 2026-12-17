@@ -106,6 +106,34 @@ export const likes = mysqlTable(
   table => [primaryKey({ columns: [table.userId, table.postId] }), index("likes_post_idx").on(table.postId)],
 );
 
+export const postSaves = mysqlTable(
+  "postSaves",
+  {
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: int("postId")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [primaryKey({ columns: [table.userId, table.postId] }), index("postSaves_post_idx").on(table.postId)],
+);
+
+export const postViews = mysqlTable(
+  "postViews",
+  {
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: int("postId")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [primaryKey({ columns: [table.userId, table.postId] }), index("postViews_post_idx").on(table.postId)],
+);
+
 export const comments = mysqlTable(
   "comments",
   {

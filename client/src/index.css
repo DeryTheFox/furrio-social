@@ -144,6 +144,7 @@ button:active { transform: scale(.97); }
 .post-comments__heading .text-button { padding: 3px 0; }
 .post-comments__body { max-height: 260px; overflow: auto; display: grid; gap: 13px; padding: 13px; }
 .post-comments__body .empty-state { min-height: 100px; padding: 20px 10px; }
+.post-comments__body { scrollbar-width: thin; scrollbar-color: rgba(182,90,67,.28) transparent; }
 .post-comments .comment-form { border-top: 1px solid #eee4da; padding: 10px; background: #fffdf9; }
 .post-comments .comment { opacity: 0; transform: translateY(5px); transition: opacity .25s ease, transform .35s cubic-bezier(.23,1,.32,1); }
 .post-comments--open .comment { opacity: 1; transform: translateY(0); }
@@ -158,6 +159,8 @@ button:active { transform: scale(.97); }
 .send-button:hover { background: #b65a43; transform: translateY(-1px); }
 
 .reaction-button--active { color: #b65a43; background: #fff3ef; }
+.reaction-button--saved { color: #b65a43; background: #fff0eb; }
+.post-view-count { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 8px 7px; color: #968b82; font: 500 11px "DM Mono", monospace; }
 
 /* Refined interaction motion across the interface */
 .post-card { transition: transform .24s cubic-bezier(.23,1,.32,1), box-shadow .24s ease, border-color .24s ease; }
@@ -234,7 +237,7 @@ button:active { transform: scale(.97); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-nav, .compose-cta, .post-card { transition: none; }
+  .mobile-nav, .compose-cta, .post-card, .post-comments, .post-comments .comment { transition: none; }
 }
 
 
@@ -724,6 +727,7 @@ button, a, [role="button"], input, textarea, select {
   backdrop-filter: blur(18px) saturate(125%);
   transform-origin: top right;
   animation: furrio-popover-in .2s cubic-bezier(.23, 1, .32, 1) both;
+  will-change: transform, opacity, filter;
 }
 .post-card {
   overflow: visible;

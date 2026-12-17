@@ -5,6 +5,8 @@ import {
   follows,
   hashtags,
   likes,
+  postSaves,
+  postViews,
   postHashtags,
   posts,
   profiles,
@@ -145,6 +147,16 @@ export async function deleteAccountData(userId: number) {
         ? sql`${likes.userId} = ${userId} OR ${likes.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
         : eq(likes.userId, userId),
     );
+    await tx.delete(postSaves).where(
+      ownedPostIds.length
+        ? sql`${postSaves.userId} = ${userId} OR ${postSaves.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
+        : eq(postSaves.userId, userId),
+    );
+    await tx.delete(postViews).where(
+      ownedPostIds.length
+        ? sql`${postViews.userId} = ${userId} OR ${postViews.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
+        : eq(postViews.userId, userId),
+    );
     await tx.delete(comments).where(
       ownedPostIds.length
         ? sql`${comments.authorId} = ${userId} OR ${comments.postId} IN (${sql.join(ownedPostIds.map(id => sql`${id}`), sql`, `)})`
@@ -214,7 +226,7 @@ export async function getPostCards(viewerId?: number, authorId?: number, limit =
   if (!rows.length) return [];
 
   const ids = rows.map(row => row.post.id);
-  const [likeRows, commentRows, tagRows, viewerLikeRows] = await Promise.all([
+  const [likeRows, commentRows, tagRows, viewerLikeRows, saveRows, viewRows, viewerSaveRows] = await Promise.all([
     db
       .select({ postId: likes.postId, count: sql<number>`count(*)` })
       .from(likes)
@@ -233,19 +245,38 @@ export async function getPostCards(viewerId?: number, authorId?: number, limit =
     viewerId
       ? db.select({ postId: likes.postId }).from(likes).where(and(eq(likes.userId, viewerId), inArray(likes.postId, ids)))
       : Promise.resolve([]),
+    db
+      .select({ postId: postSaves.postId, count: sql<number>`count(*)` })
+      .from(postSaves)
+      .where(inArray(postSaves.postId, ids))
+      .groupBy(postSaves.postId),
+    db
+      .select({ postId: postViews.postId, count: sql<number>`count(*)` })
+      .from(postViews)
+      .where(inArray(postViews.postId, ids))
+      .groupBy(postViews.postId),
+    viewerId
+      ? db.select({ postId: postSaves.postId }).from(postSaves).where(and(eq(postSaves.userId, viewerId), inArray(postSaves.postId, ids)))
+      : Promise.resolve([]),
   ]);
   const likeCounts = new Map(likeRows.map(row => [row.postId, Number(row.count)]));
   const commentCounts = new Map(commentRows.map(row => [row.postId, Number(row.count)]));
+  const saveCounts = new Map(saveRows.map(row => [row.postId, Number(row.count)]));
+  const viewCounts = new Map(viewRows.map(row => [row.postId, Number(row.count)]));
   const tagsByPost = new Map<number, string[]>();
   tagRows.forEach(row => tagsByPost.set(row.postId, [...(tagsByPost.get(row.postId) || []), row.tag]));
   const likedByViewer = new Set(viewerLikeRows.map(row => row.postId));
+  const savedByViewer = new Set(viewerSaveRows.map(row => row.postId));
 
   return rows.map(({ post, profile }) => ({
     ...post,
     tags: tagsByPost.get(post.id) || [],
     likeCount: likeCounts.get(post.id) || 0,
     commentCount: commentCounts.get(post.id) || 0,
+    saveCount: saveCounts.get(post.id) || 0,
+    viewCount: viewCounts.get(post.id) || 0,
     likedByViewer: likedByViewer.has(post.id),
+    savedByViewer: savedByViewer.has(post.id),
     author: profile,
   }));
 }

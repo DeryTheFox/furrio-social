@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { comments, follows, hashtags, likes, postHashtags, posts, profiles } from "../drizzle/schema";
+import { comments, follows, hashtags, likes, postHashtags, postSaves, postViews, posts, profiles } from "../drizzle/schema";
 import {
   ensureProfile,
   getCreatorCards,
@@ -230,6 +230,23 @@ export const appRouter = router({
       }
       await db.insert(likes).values({ userId: ctx.user.id, postId: input.postId });
       return { liked: true };
+    }),
+    toggleSave: protectedProcedure.input(z.object({ postId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      const db = await requirePostTarget(input.postId);
+      const existing = await db.select().from(postSaves).where(and(eq(postSaves.userId, ctx.user.id), eq(postSaves.postId, input.postId))).limit(1);
+      if (existing[0]) {
+        await db.delete(postSaves).where(and(eq(postSaves.userId, ctx.user.id), eq(postSaves.postId, input.postId)));
+        return { saved: false };
+      }
+      await db.insert(postSaves).values({ userId: ctx.user.id, postId: input.postId });
+      return { saved: true };
+    }),
+    recordView: protectedProcedure.input(z.object({ postId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      const db = await requirePostTarget(input.postId);
+      const existing = await db.select().from(postViews).where(and(eq(postViews.userId, ctx.user.id), eq(postViews.postId, input.postId))).limit(1);
+      if (existing[0]) return { recorded: false };
+      await db.insert(postViews).values({ userId: ctx.user.id, postId: input.postId });
+      return { recorded: true };
     }),
     comments: publicProcedure.input(z.object({ postId: z.number().int().positive() })).query(({ input }) => getPostComments(input.postId)),
     addComment: protectedProcedure.input(z.object({ postId: z.number().int().positive(), body: z.string().trim().min(1).max(1_000) })).mutation(async ({ ctx, input }) => {

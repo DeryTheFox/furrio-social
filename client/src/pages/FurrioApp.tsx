@@ -7,6 +7,7 @@ import {
   Bookmark,
   Check,
   Compass,
+  Eye,
   Feather,
   Heart,
   Home as HomeIcon,
@@ -56,7 +57,10 @@ type FurrioPost = {
   tags: string[];
   likeCount: number;
   commentCount: number;
+  saveCount: number;
+  viewCount: number;
   likedByViewer: boolean;
+  savedByViewer: boolean;
   author: CreatorProfile;
 };
 
@@ -149,6 +153,9 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
   const [comment, setComment] = useState("");
   const [liked, setLiked] = useState(post.likedByViewer);
   const [likeCount, setLikeCount] = useState(post.likeCount);
+  const [saved, setSaved] = useState(post.savedByViewer);
+  const [saveCount, setSaveCount] = useState(post.saveCount);
+  const [viewCount, setViewCount] = useState(post.viewCount);
   const [likeAnimation, setLikeAnimation] = useState<"like" | "unlike" | "">("");
   const utils = trpc.useUtils();
   const me = trpc.auth.me.useQuery(undefined, { enabled: isAuthenticated });
@@ -181,8 +188,39 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
   useEffect(() => {
     setLiked(post.likedByViewer);
     setLikeCount(post.likeCount);
-  }, [post.likedByViewer, post.likeCount]);
+    setSaved(post.savedByViewer);
+    setSaveCount(post.saveCount);
+    setViewCount(post.viewCount);
+  }, [post.likedByViewer, post.likeCount, post.savedByViewer, post.saveCount, post.viewCount]);
   const commentsQuery = trpc.social.comments.useQuery({ postId: post.id }, { enabled: commentsOpen });
+  const recordView = trpc.social.recordView.useMutation({
+    onSuccess: result => { if (result.recorded) setViewCount(count => count + 1); },
+    onError: () => undefined,
+  });
+  const save = trpc.social.toggleSave.useMutation({
+    onMutate: () => {
+      const previous = { saved, saveCount };
+      const nextSaved = !saved;
+      setSaved(nextSaved);
+      setSaveCount(count => Math.max(0, count + (nextSaved ? 1 : -1)));
+      return previous;
+    },
+    onSuccess: result => {
+      setSaved(result.saved);
+      utils.social.home.invalidate();
+      utils.social.explore.invalidate();
+      utils.social.mine.invalidate();
+      utils.social.profile.invalidate();
+      utils.social.hashtag.invalidate();
+    },
+    onError: (error, _input, context) => {
+      if (context) { setSaved(context.saved); setSaveCount(context.saveCount); }
+      toast.error(error.message);
+    },
+  });
+  useEffect(() => {
+    if (isAuthenticated) recordView.mutate({ postId: post.id });
+  }, [isAuthenticated, post.id]);
   const like = trpc.social.toggleLike.useMutation({
     onMutate: () => {
       const previous = { liked, likeCount };
@@ -238,6 +276,10 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
       toast.message(shareUrl);
     }
   };
+  const toggleSaved = () => {
+    if (!isAuthenticated) return onLogin();
+    save.mutate({ postId: post.id });
+  };
 
   return (
     <>
@@ -261,15 +303,15 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
           <span>{formatCount(likeCount)}</span>
         </button>
         <button className={commentsOpen ? "reaction-button reaction-button--active" : "reaction-button"} onClick={() => setCommentsOpen(open => !open)} aria-label={commentsOpen ? "Hide comments" : "Show comments"} aria-expanded={commentsOpen} aria-controls={`comments-${post.id}`}><MessageCircle size={20} /><span>{formatCount(post.commentCount)}</span></button>
-        <button className="reaction-button reaction-button--share" onClick={() => toast.message("Saved collections are coming soon.")} aria-label="Save post"><Bookmark size={19} /></button>
+        <button className={`reaction-button ${saved ? "reaction-button--saved" : ""}`} onClick={toggleSaved} aria-label={saved ? "Remove post from saved" : "Save post"} aria-pressed={saved} disabled={save.isPending}><Bookmark size={19} fill={saved ? "currentColor" : "none"} /><span>{formatCount(saveCount)}</span></button>
+        <span className="post-view-count" aria-label={`${formatCount(viewCount)} views`}><Eye size={17} /><span>{formatCount(viewCount)}</span></span>
       </div>
       {(post.mediaType !== "text" && (post.caption || post.tags.length > 0)) && <div className="post-card__copy">
         {post.caption && <p><button onClick={() => onProfile(post.author.handle)}>{post.author.displayName}</button>{" "}{post.caption}</p>}
         {post.tags.length > 0 && <div className="tag-row">{post.tags.map(tag => <button key={tag} onClick={() => onTag(tag)}>#{tag}</button>)}</div>}
       </div>}
 
-    </article>
-    {commentsOpen && createPortal(<div className="modal-layer comments-modal-layer" role="presentation" onClick={event => { if (event.target === event.currentTarget) setCommentsOpen(false); }}><section id={`comments-${post.id}`} className="comment-drawer" role="dialog" aria-modal="true" aria-label="Post comments">
+      <div id={`comments-${post.id}`} className={commentsOpen ? "post-comments post-comments--open" : "post-comments"} aria-label="Post comments">
       <div className="post-comments__heading"><div><span className="eyebrow">Conversation</span><strong>Comments</strong></div><button className="text-button" type="button" onClick={() => setCommentsOpen(false)}>Hide</button></div>
       <div className="post-comments__body">
         {commentsQuery.isLoading && <LoadingTile rows={3} />}
@@ -283,7 +325,8 @@ function PostCard({ post, isAuthenticated, onLogin, onTag, onProfile }: { post: 
         <input value={comment} onChange={event => setComment(event.target.value)} placeholder={isAuthenticated ? "Add something thoughtful…" : "Sign in to leave a comment"} disabled={addComment.isPending} maxLength={1000} />
         <button type="submit" className="send-button" aria-label="Submit comment" disabled={addComment.isPending}><ArrowUpRight size={19} /></button>
       </form>
-    </section></div>, document.body)}
+      </div>
+    </article>
     {editOpen && createPortal(<div className="modal-layer modal-layer--nested" role="dialog" aria-modal="true" aria-labelledby={`edit-post-title-${post.id}`}><form className="confirm-card" onSubmit={event => { event.preventDefault(); updatePost.mutate({ postId: post.id, caption: editCaption }); }}><span className="eyebrow">Post action</span><h2 id={`edit-post-title-${post.id}`}>Edit your post</h2><label className="field-label">Caption<textarea value={editCaption} onChange={event => setEditCaption(event.target.value)} maxLength={2000} autoFocus /></label><div className="editor-footer"><button type="button" className="text-button" onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="primary-button" disabled={updatePost.isPending}>{updatePost.isPending ? "Saving…" : "Save changes"}<Check size={17} /></button></div></form></div>, document.body)}
     {deleteOpen && createPortal(<div className="modal-layer modal-layer--nested" role="alertdialog" aria-modal="true" aria-labelledby={`delete-post-title-${post.id}`}><div className="confirm-card"><span className="eyebrow">Post action</span><h2 id={`delete-post-title-${post.id}`}>Delete this post?</h2><p>This permanently removes the post and its comments, likes, and hashtag links.</p><div className="editor-footer"><button type="button" className="text-button" onClick={() => setDeleteOpen(false)}>Keep post</button><button type="button" className="danger-button danger-button--solid" onClick={() => deletePost.mutate({ postId: post.id })} disabled={deletePost.isPending}>{deletePost.isPending ? "Deleting…" : "Delete post"}</button></div></div></div>, document.body)}
     </>
@@ -431,8 +474,8 @@ function Sidebar({ active, onSelect }: { active: Section; onSelect: (section: Se
   return <aside className="sidebar"><button className="wordmark" onClick={() => onSelect("Home")}><span><PawPrint size={22} /></span>Furrio</button><nav className="side-nav" aria-label="Primary navigation">{items.map(item => { const Icon = item.icon; return <button key={item.name} className={active === item.name ? "side-nav__item side-nav__item--active" : "side-nav__item"} onClick={() => onSelect(item.name)}><Icon size={19} />{item.name}</button>; })}</nav><div className="sidebar__bottom"><div className="sidebar-note"><Sparkles size={17} /><span><strong>Kindness is the culture.</strong><small>Share with care, celebrate freely.</small></span></div><button className="side-nav__item" onClick={() => toast.message("Community guidelines will be available before launch.")}><Settings2 size={18} />Community guide</button></div></aside>;
 }
 
-function RightRail({ creators, tags, isAuthenticated, onLogin, onProfile, onTag }: { creators: CreatorCard[]; tags: { name: string; postCount: number }[]; isAuthenticated: boolean; onLogin: () => void; onProfile: (handle: string) => void; onTag: (tag: string) => void }) {
-  return <aside className="right-rail"><section className="rail-card"><div className="rail-heading"><div><span className="eyebrow">Discover</span><h3>Creativity, in motion</h3></div><Compass size={18} /></div><p>Find visual stories, maker-led worlds, and kindred spirits from across the community.</p><button className="rail-link" onClick={() => toast.message("Use Explore to see the community unfold.")}>Browse the community <ArrowUpRight size={15} /></button></section>
+function RightRail({ creators, tags, isAuthenticated, onLogin, onProfile, onTag, onExplore }: { creators: CreatorCard[]; tags: { name: string; postCount: number }[]; isAuthenticated: boolean; onLogin: () => void; onProfile: (handle: string) => void; onTag: (tag: string) => void; onExplore: () => void }) {
+  return <aside className="right-rail"><section className="rail-card"><div className="rail-heading"><div><span className="eyebrow">Discover</span><h3>Creativity, in motion</h3></div><Compass size={18} /></div><p>Find visual stories, maker-led worlds, and kindred spirits from across the community.</p><button className="rail-link" onClick={onExplore}>Browse the community <ArrowUpRight size={15} /></button></section>
     <section className="rail-section"><div className="section-header"><h3>Creators to know</h3><button onClick={() => toast.message("Explore will surface more creators as the community grows.")}>See all</button></div>{creators.length ? creators.slice(0, 4).map(creator => <div className="creator-row" key={creator.userId}><button className="identity-button" onClick={() => onProfile(creator.handle)}><Avatar src={creator.avatarUrl} label={creator.displayName} size="sm" /><span><strong>{creator.displayName}</strong><small>@{creator.handle}</small></span></button><FollowButton creator={creator} isAuthenticated={isAuthenticated} onLogin={onLogin} /></div>) : <p className="rail-empty">Creator recommendations will appear as members share their work.</p>}</section>
     <section className="rail-section"><div className="section-header"><h3>On the trail</h3></div>{tags.length ? <div className="trail-tags">{tags.slice(0, 6).map(tag => <button key={tag.name} onClick={() => onTag(tag.name)}><span>#{tag.name}</span><small>{formatCount(Number(tag.postCount))} posts</small></button>)}</div> : <p className="rail-empty">Trending tags will gather here once the first posts arrive.</p>}</section>
   </aside>;
@@ -507,5 +550,5 @@ export default function FurrioApp() {
   const startJoin = () => startAuth0("signup");
   const displayName = user?.name || user?.email || "Furrio member";
   const activeNavClass = `mobile-nav--${active.toLowerCase()}`;
-  return <div className="furrio-app"><Sidebar active={active} onSelect={chooseSection} /><main className="main-column"><header className="mobile-header"><button className="wordmark" onClick={() => chooseSection("Home")}><span><PawPrint size={20} /></span>Furrio</button><button className="icon-button" onClick={() => chooseSection("Profile")} aria-label="Open profile"><Avatar label={displayName} size="sm" /></button></header>{active === "Home" && <HomeView isAuthenticated={isAuthenticated} onLogin={startLogin} onTag={viewTag} onProfile={viewProfile} />}{active === "Explore" && <ExploreView isAuthenticated={isAuthenticated} onLogin={startLogin} onTag={viewTag} onProfile={viewProfile} selectedTag={selectedTag} onClearTag={() => setSelectedTag(null)} />}<div className={active === "Profile" ? "section-view" : "section-view section-view--hidden"}><ProfileView isAuthenticated={isAuthenticated} onLogin={startLogin} onJoin={startJoin} handle={selectedProfile} onBack={() => setSelectedProfile(null)} onTag={viewTag} onProfile={viewProfile} /></div></main><RightRail creators={creators} tags={tags} isAuthenticated={isAuthenticated} onLogin={startLogin} onProfile={viewProfile} onTag={viewTag} /><div className="account-dock">{isAuthenticated ? <><Avatar label={displayName} size="sm" /><div><strong>{displayName}</strong><small>Signed in</small></div><button className="icon-button" onClick={() => logout({ logoutParams: { returnTo: getAuth0RedirectOrigin() } })} aria-label="Sign out"><LogOut size={17} /></button></> : <AuthChoiceGroup onLogin={startLogin} onJoin={startJoin} compact />}</div><nav className={`mobile-nav ${activeNavClass}`} aria-label="Mobile navigation"><span className="mobile-nav__glider" aria-hidden="true" />{([{ name: "Home", icon: HomeIcon }, { name: "Explore", icon: Compass }, { name: "Profile", icon: UserRound }] as const).map(item => { const Icon = item.icon; return <button key={item.name} className={active === item.name ? "mobile-nav__item mobile-nav__item--active" : "mobile-nav__item"} onClick={() => chooseSection(item.name)}><span className="mobile-nav__icon"><Icon size={19} /></span><span>{item.name}</span></button>; })}</nav></div>;
+  return <div className="furrio-app"><Sidebar active={active} onSelect={chooseSection} /><main className="main-column"><header className="mobile-header"><button className="wordmark" onClick={() => chooseSection("Home")}><span><PawPrint size={20} /></span>Furrio</button><button className="icon-button" onClick={() => chooseSection("Profile")} aria-label="Open profile"><Avatar label={displayName} size="sm" /></button></header>{active === "Home" && <HomeView isAuthenticated={isAuthenticated} onLogin={startLogin} onTag={viewTag} onProfile={viewProfile} />}{active === "Explore" && <ExploreView isAuthenticated={isAuthenticated} onLogin={startLogin} onTag={viewTag} onProfile={viewProfile} selectedTag={selectedTag} onClearTag={() => setSelectedTag(null)} />}<div className={active === "Profile" ? "section-view" : "section-view section-view--hidden"}><ProfileView isAuthenticated={isAuthenticated} onLogin={startLogin} onJoin={startJoin} handle={selectedProfile} onBack={() => setSelectedProfile(null)} onTag={viewTag} onProfile={viewProfile} /></div></main><RightRail creators={creators} tags={tags} isAuthenticated={isAuthenticated} onLogin={startLogin} onProfile={viewProfile} onTag={viewTag} onExplore={() => chooseSection("Explore")} /><div className="account-dock">{isAuthenticated ? <><Avatar label={displayName} size="sm" /><div><strong>{displayName}</strong><small>Signed in</small></div><button className="icon-button" onClick={() => logout({ logoutParams: { returnTo: getAuth0RedirectOrigin() } })} aria-label="Sign out"><LogOut size={17} /></button></> : <AuthChoiceGroup onLogin={startLogin} onJoin={startJoin} compact />}</div><nav className={`mobile-nav ${activeNavClass}`} aria-label="Mobile navigation"><span className="mobile-nav__glider" aria-hidden="true" />{([{ name: "Home", icon: HomeIcon }, { name: "Explore", icon: Compass }, { name: "Profile", icon: UserRound }] as const).map(item => { const Icon = item.icon; return <button key={item.name} className={active === item.name ? "mobile-nav__item mobile-nav__item--active" : "mobile-nav__item"} onClick={() => chooseSection(item.name)}><span className="mobile-nav__icon"><Icon size={19} /></span><span>{item.name}</span></button>; })}</nav></div>;
 }

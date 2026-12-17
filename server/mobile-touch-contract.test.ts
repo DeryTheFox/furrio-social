@@ -67,11 +67,30 @@ describe("mobile touch contract", () => {
     expect(stylesheet).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.modal-layer[\s\S]*?animation:\s*none/);
   });
 
-  it("keeps post comments and popup surfaces outside the post clipping context", () => {
+  it("expands comments inside each post while keeping popup surfaces above the card", () => {
     expect(furrioApp).toContain("createPortal");
-    expect(furrioApp).toContain('comments-modal-layer');
+    expect(furrioApp).toContain('const commentsQuery = trpc.social.comments.useQuery({ postId: post.id }, { enabled: commentsOpen });');
+    expect(furrioApp).toContain('className={commentsOpen ? "post-comments post-comments--open" : "post-comments"}');
+    expect(furrioApp).not.toContain("comments-modal-layer");
     expect(stylesheet).toMatch(/\.post-card \{[\s\S]*?overflow:\s*visible;/);
     expect(stylesheet).toMatch(/\.post-menu__popover[\s\S]*?z-index:\s*80;/);
+  });
+
+  it("exposes functional save and view-count controls on post cards", () => {
+    expect(furrioApp).toContain("trpc.social.toggleSave.useMutation");
+    expect(furrioApp).toContain("trpc.social.recordView.useMutation");
+    expect(furrioApp).toContain("savedByViewer");
+    expect(furrioApp).toContain("viewCount");
+    expect(furrioApp).toContain("reaction-button--saved");
+    expect(furrioApp).toContain("<Eye size={17} />");
+    expect(stylesheet).toContain(".post-view-count");
+    expect(stylesheet).toContain(".reaction-button--saved");
+  });
+
+  it("routes Browse the community to Explore", () => {
+    expect(furrioApp).toContain("onExplore");
+    expect(furrioApp).toContain('onExplore={() => chooseSection("Explore")}' );
+    expect(furrioApp).toContain("<button className=\"rail-link\" onClick={onExplore}");
   });
 
   it("only exposes profile editing for the signed-in profile while public handles stay viewable", () => {

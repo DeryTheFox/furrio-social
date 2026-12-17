@@ -88,6 +88,46 @@ describe("Furrio social procedures", () => {
     expect(db.delete).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a post when the target exists and is not already saved", async () => {
+    const db = createFakeDb([[{ id: 23 }], []]);
+    vi.mocked(requireDb).mockResolvedValue(db as never);
+
+    await expect(appRouter.createCaller(createContext()).social.toggleSave({ postId: 23 })).resolves.toEqual({ saved: true });
+    expect(db.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes an existing saved post", async () => {
+    const db = createFakeDb([[{ id: 23 }], [{ userId: 7, postId: 23 }]]);
+    vi.mocked(requireDb).mockResolvedValue(db as never);
+
+    await expect(appRouter.createCaller(createContext()).social.toggleSave({ postId: 23 })).resolves.toEqual({ saved: false });
+    expect(db.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it("records only the first view from a member for a post", async () => {
+    const firstViewDb = createFakeDb([[{ id: 23 }], []]);
+    vi.mocked(requireDb).mockResolvedValue(firstViewDb as never);
+    await expect(appRouter.createCaller(createContext()).social.recordView({ postId: 23 })).resolves.toEqual({ recorded: true });
+    expect(firstViewDb.insert).toHaveBeenCalledTimes(1);
+
+    const duplicateViewDb = createFakeDb([[{ id: 23 }], [{ userId: 7, postId: 23 }]]);
+    vi.mocked(requireDb).mockResolvedValue(duplicateViewDb as never);
+    await expect(appRouter.createCaller(createContext()).social.recordView({ postId: 23 })).resolves.toEqual({ recorded: false });
+    expect(duplicateViewDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("rejects save and view mutations for a missing post target", async () => {
+    const saveDb = createFakeDb([[]]);
+    vi.mocked(requireDb).mockResolvedValue(saveDb as never);
+    await expect(appRouter.createCaller(createContext()).social.toggleSave({ postId: 404 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(saveDb.insert).not.toHaveBeenCalled();
+
+    const viewDb = createFakeDb([[]]);
+    vi.mocked(requireDb).mockResolvedValue(viewDb as never);
+    await expect(appRouter.createCaller(createContext()).social.recordView({ postId: 404 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(viewDb.insert).not.toHaveBeenCalled();
+  });
+
   it("creates a comment only after verifying the post target", async () => {
     const db = createFakeDb([[{ id: 41 }]]);
     vi.mocked(requireDb).mockResolvedValue(db as never);
